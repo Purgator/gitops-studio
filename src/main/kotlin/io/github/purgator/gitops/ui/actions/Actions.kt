@@ -20,6 +20,7 @@ import io.github.purgator.gitops.git.GitSupport
 import io.github.purgator.gitops.ui.GitOps
 import io.github.purgator.gitops.ui.copyToClipboard
 import io.github.purgator.gitops.ui.pr.CreatePullRequestPanel
+import io.github.purgator.gitops.ui.repos.RepositoryBrowser
 import io.github.purgator.gitops.ui.settings.GitOpsConfigurable
 import io.github.purgator.gitops.ui.setup.SetupWizard
 
@@ -77,14 +78,15 @@ class OpenSettingsAction : DumbAwareAction() {
     }
 }
 
-class CloneFromCloudAction : DumbAwareAction() {
+/** Opens the repository browser: every repository of an account, with bulk clone, fetch, pull and checkout. */
+class BrowseRepositoriesAction : DumbAwareAction() {
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
         e.presentation.isEnabledAndVisible = ModuleRegistry.get().providers().isNotEmpty()
     }
 
-    override fun actionPerformed(e: AnActionEvent) = CloneFromCloudDialog.open(e.project)
+    override fun actionPerformed(e: AnActionEvent) = RepositoryBrowser.open(e.project)
 }
 
 class RefreshAction : CloudAction() {

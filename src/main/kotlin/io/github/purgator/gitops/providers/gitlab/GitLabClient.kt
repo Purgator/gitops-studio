@@ -94,6 +94,8 @@ class GitLabClient(
                 description = it.str("description"),
                 // `simple=true` omits visibility for some versions; assume private when unknown.
                 private = it.str("visibility") != "public",
+                defaultBranch = it.str("default_branch"),
+                archived = it.bool("archived"),
             )
         }
 

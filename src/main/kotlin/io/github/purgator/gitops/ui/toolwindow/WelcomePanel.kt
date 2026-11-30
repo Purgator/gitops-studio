@@ -8,7 +8,7 @@ import com.intellij.util.ui.JBUI
 import io.github.purgator.gitops.core.RepoContext
 import io.github.purgator.gitops.core.modules.ModuleRegistry
 import io.github.purgator.gitops.ui.GitOpsIcons
-import io.github.purgator.gitops.ui.actions.CloneFromCloudDialog
+import io.github.purgator.gitops.ui.repos.RepositoryBrowser
 import io.github.purgator.gitops.ui.settings.GitOpsConfigurable
 import io.github.purgator.gitops.ui.setup.SetupWizard
 import java.awt.BorderLayout
@@ -33,7 +33,7 @@ class WelcomePanel(private val project: Project) : JPanel(BorderLayout()) {
                 !context.hasGitRepository() -> {
                     row { label("This project is not a git repository yet.") }
                     row {
-                        button("Clone from Cloud…") { CloneFromCloudDialog.open(project) }
+                        button("Browse and Clone Repositories…") { RepositoryBrowser.open(project) }
                         button("Set Up…") { SetupWizard.show(project) }
                     }
                 }

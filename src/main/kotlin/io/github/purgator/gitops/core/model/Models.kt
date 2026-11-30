@@ -244,7 +244,17 @@ data class RemoteRepository(
     val webUrl: String,
     val description: String = "",
     val private: Boolean = false,
-)
+    /** Empty when the service does not say (the repository is empty, or the listing omits it). */
+    val defaultBranch: String = "",
+    val fork: Boolean = false,
+    val archived: Boolean = false,
+    /** Size on the server in kilobytes; 0 when unknown. */
+    val sizeKb: Long = 0,
+) {
+    /** Owner, group path or Azure DevOps project: everything before the repository name. */
+    val owner: String get() = fullName.substringBeforeLast('/', "")
+    val name: String get() = fullName.substringAfterLast('/')
+}
 
 data class RepoInfo(
     val defaultBranch: String,

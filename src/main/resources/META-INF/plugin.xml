@@ -14,6 +14,9 @@
           IDE diff, approve, merge, abandon, reopen.</li>
       <li><b>Pipelines</b>: recent runs, jobs, logs in an editor tab, run, rerun and cancel.</li>
       <li><b>Work items and issues</b>: search, create, change state, comment, start a branch from an item.</li>
+      <li><b>Repository browser</b>: every repository of the organisation in one tree, with filters and check boxes;
+          clone dozens at once into folders named after what their names share, then fetch, pull or switch them all
+          to their default branch in one click.</li>
       <li><b>Git helpers</b>: inline blame on the current line, commits to push and pull in the status bar,
           gitmoji suggestions while you type the commit message, stale branch clean-up, one-click sync, optional auto-fetch.</li>
       <li><b>Modular</b>: every host is a module with its own settings page and an on/off switch; modules that are
@@ -109,8 +112,9 @@
                 text="Show Tool Window" icon="/icons/toolWindow.svg"/>
         <action id="GitOpsStudio.Refresh" class="io.github.purgator.gitops.ui.actions.RefreshAction"
                 text="Refresh" icon="AllIcons.Actions.Refresh"/>
-        <action id="GitOpsStudio.Clone" class="io.github.purgator.gitops.ui.actions.CloneFromCloudAction"
-                text="Clone from Cloud…" description="Browse the repositories of a connected account and clone one"/>
+        <action id="GitOpsStudio.Clone" class="io.github.purgator.gitops.ui.actions.BrowseRepositoriesAction"
+                text="Browse and Clone Repositories…" icon="AllIcons.Vcs.Clone"
+                description="Browse every repository of a connected account; clone, fetch, pull or check out many at once"/>
         <action id="GitOpsStudio.Sync" class="io.github.purgator.gitops.git.SyncDefaultBranchAction"
                 text="Sync with Remote" description="Fetch every remote and fast-forward the default branch"/>
         <action id="GitOpsStudio.CleanUpBranches" class="io.github.purgator.gitops.git.CleanUpBranchesAction"
@@ -155,6 +159,7 @@
         <group id="GitOpsStudio.GitMenuGroup">
             <separator/>
             <reference ref="GitOpsStudio.CreatePullRequest"/>
+            <reference ref="GitOpsStudio.Clone"/>
             <reference ref="GitOpsStudio.Sync"/>
             <reference ref="GitOpsStudio.CleanUpBranches"/>
             <reference ref="GitOpsStudio.ToggleInlineBlame"/>

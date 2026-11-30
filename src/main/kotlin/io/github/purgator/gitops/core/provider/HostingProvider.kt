@@ -64,6 +64,9 @@ data class Terminology(
     val pipelines: String = "Pipelines",
     val mergeVerb: String = "Merge",
     val closeVerb: String = "Close",
+    /** What groups the repositories of an account. */
+    val owner: String = "Owner",
+    val owners: String = "Owners",
 )
 
 /** A resolved credential. [username] is empty for pure token schemes. */
@@ -128,6 +131,12 @@ interface HostingProvider {
     fun authHeaders(secret: Secret): Map<String, String>
 
     fun createClient(serverUrl: String, transport: HttpTransport, secrets: SecretSource): HostingClient
+
+    /**
+     * Value of the `Authorization` header that lets git itself fetch over HTTPS with [secret], or null when
+     * the service has no such scheme and git must use its own credentials.
+     */
+    fun gitAuthorization(secret: Secret): String? = null
 
     /** Web URL of a file (optionally a line range) at a given ref. */
     fun fileUrl(repo: RepoRef, ref: String, path: String, lines: IntRange? = null): String

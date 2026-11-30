@@ -12,6 +12,7 @@ import io.github.purgator.gitops.core.http.instant
 import io.github.purgator.gitops.core.http.int
 import io.github.purgator.gitops.core.http.jsonOf
 import io.github.purgator.gitops.core.http.list
+import io.github.purgator.gitops.core.http.long
 import io.github.purgator.gitops.core.http.str
 import io.github.purgator.gitops.core.http.urlEncode
 import io.github.purgator.gitops.core.model.Check
@@ -107,6 +108,10 @@ class GitHubClient(
         webUrl = json.str("html_url"),
         description = json.str("description"),
         private = json.bool("private"),
+        defaultBranch = json.str("default_branch"),
+        fork = json.bool("fork"),
+        archived = json.bool("archived"),
+        sizeKb = json.long("size") ?: 0,
     )
 
     // ---------------------------------------------------------------- pull requests

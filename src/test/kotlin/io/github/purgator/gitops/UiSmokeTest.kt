@@ -16,7 +16,6 @@ import io.github.purgator.gitops.core.model.PrState
 import io.github.purgator.gitops.core.model.PullRequest
 import io.github.purgator.gitops.core.model.User
 import io.github.purgator.gitops.core.modules.ModuleRegistry
-import io.github.purgator.gitops.ui.actions.CloneFromCloudDialog
 import io.github.purgator.gitops.ui.issues.IssuesPanel
 import io.github.purgator.gitops.ui.issues.NewIssueDialog
 import io.github.purgator.gitops.ui.pipelines.PipelinesPanel
@@ -27,6 +26,7 @@ import io.github.purgator.gitops.ui.pr.MergeDialog
 import io.github.purgator.gitops.ui.pr.PullRequestDetailsPanel
 import io.github.purgator.gitops.ui.pr.PullRequestsPanel
 import io.github.purgator.gitops.ui.pr.ReviewerChooserDialog
+import io.github.purgator.gitops.ui.repos.RepositoryBrowser
 import io.github.purgator.gitops.ui.settings.AccountDialog
 import io.github.purgator.gitops.ui.setup.SetupWizard
 import io.github.purgator.gitops.ui.toolwindow.WelcomePanel
@@ -139,10 +139,13 @@ class UiSmokeTest {
     }
 
     @Test
-    fun `setup wizard and clone dialog build`() = onEdt {
+    fun `setup wizard and repository browser build`() = onEdt {
         check(SetupWizard(project))
         check(SetupWizard(null))
-        check(CloneFromCloudDialog(project, listOf(Account().apply { providerId = "github"; serverUrl = "https://github.com" })))
+        for (id in remotes.keys) {
+            val provider = ModuleRegistry.get().providerOf(id)!!
+            check(RepositoryBrowser(project, listOf(Account().apply { providerId = id; serverUrl = provider.defaultServerUrl })))
+        }
     }
 
     @Test

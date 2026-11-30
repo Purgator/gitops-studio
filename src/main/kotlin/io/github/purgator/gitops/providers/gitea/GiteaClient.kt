@@ -11,6 +11,7 @@ import io.github.purgator.gitops.core.http.instant
 import io.github.purgator.gitops.core.http.int
 import io.github.purgator.gitops.core.http.jsonOf
 import io.github.purgator.gitops.core.http.list
+import io.github.purgator.gitops.core.http.long
 import io.github.purgator.gitops.core.http.str
 import io.github.purgator.gitops.core.http.urlEncode
 import io.github.purgator.gitops.core.model.Check
@@ -99,6 +100,10 @@ class GiteaClient(
                 webUrl = it.str("html_url"),
                 description = it.str("description"),
                 private = it.bool("private"),
+                defaultBranch = it.str("default_branch"),
+                fork = it.bool("fork"),
+                archived = it.bool("archived"),
+                sizeKb = it.long("size") ?: 0,
             )
         }
     }

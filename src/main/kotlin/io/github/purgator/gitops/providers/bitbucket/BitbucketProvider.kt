@@ -40,7 +40,7 @@ object BitbucketProvider : HostingProvider {
         Capability.REPOSITORIES,
     )
 
-    override val terms = Terminology(closeVerb = "Decline")
+    override val terms = Terminology(closeVerb = "Decline", owner = "Workspace", owners = "Workspaces")
 
     override fun tokenCreationUrl(serverUrl: String): String = "https://id.atlassian.com/manage-profile/security/api-tokens"
 

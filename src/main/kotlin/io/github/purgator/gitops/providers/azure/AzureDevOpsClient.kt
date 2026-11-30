@@ -11,6 +11,7 @@ import io.github.purgator.gitops.core.http.int
 import io.github.purgator.gitops.core.http.jsonArrayOf
 import io.github.purgator.gitops.core.http.jsonOf
 import io.github.purgator.gitops.core.http.list
+import io.github.purgator.gitops.core.http.long
 import io.github.purgator.gitops.core.http.parseJson
 import io.github.purgator.gitops.core.http.str
 import io.github.purgator.gitops.core.http.urlEncode
@@ -97,6 +98,9 @@ class AzureDevOpsClient(
                     webUrl = it.str("webUrl"),
                     description = it.str("project", "description"),
                     private = it.str("project", "visibility") != "public",
+                    defaultBranch = it.str("defaultBranch").removePrefix(HEADS),
+                    fork = it.bool("isFork"),
+                    sizeKb = (it.long("size") ?: 0) / 1024,
                 )
             }
             .filter { query.isBlank() || it.fullName.contains(query.trim(), ignoreCase = true) }

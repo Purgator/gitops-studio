@@ -43,6 +43,8 @@ object AzureDevOpsProvider : HostingProvider {
         issues = "Work Items",
         mergeVerb = "Complete",
         closeVerb = "Abandon",
+        owner = "Project",
+        owners = "Projects",
     )
 
     override val cliLogin = CliLogin(
@@ -129,6 +131,8 @@ object AzureDevOpsProvider : HostingProvider {
         }
         return mapOf("Authorization" to value)
     }
+
+    override fun gitAuthorization(secret: Secret): String? = authHeaders(secret)["Authorization"]
 
     override fun createClient(serverUrl: String, transport: HttpTransport, secrets: SecretSource): HostingClient =
         AzureDevOpsClient(GitUrl.normalizeServerUrl(serverUrl), transport, secrets)

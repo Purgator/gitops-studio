@@ -12,6 +12,7 @@ Drive your cloud repositories without leaving the IDE. GitOps Studio is a plugin
 - 👀 **Review and complete** — every pull request shows its reviewers and votes, checks and branch policies, conversation and changed files (opened in the IDE's own diff). Approve, request changes, comment, reply, edit, publish a draft, merge with the strategy you want, abandon or reopen.
 - ⚙️ **Pipelines** — recent runs of the current branch or of all branches, their jobs, and the log of any job opened in an editor tab. Start a pipeline on a branch, rerun or cancel a run. The stages of a run are shown with their jobs, a filter shows the runs of the main branch, and on Azure DevOps a stage can be run again, entirely or only its failed jobs.
 - 📋 **Work items and issues** — search, filter, create, change state, comment, and *start working*: one click creates a branch named after the item.
+- 🗂️ **Repository browser** — every repository of the organisation in one tree, with a filter (`billing -test`, `acme.*.api`), check boxes on repositories and folders, and what is already cloned shown with its branch, the commits to push and pull and local changes. Tick what you want and **clone it all in one click**, several at a time; then *Fetch*, *Pull* or *Checkout Default Branch* work on everything ticked. Clones go to folders named after the project and after what the names share (`Acme.Billing.Api` and `Acme.Billing.Web` land in `Acme.Billing`), and clones you already have are recognised wherever they sit in the directory.
 - 📍 **Always in sight** — the status bar shows the pull request of the current branch (or offers to create one); *Open on …* and *Copy link* work on any file and line selection.
 - 🧩 **Modular** — every host is a module with its own settings page and an on/off switch. A module that is off is never loaded.
 - 🧭 **Guided setup** — the wizard detects the host of your project, pre-fills the server and signs in with the vendor CLI (`gh`, `az`, `glab`), the credentials git already uses, or a personal access token. Each sign-in is verified before it is saved.
@@ -37,7 +38,7 @@ Drive your cloud repositories without leaving the IDE. GitOps Studio is a plugin
 | Pipelines: stages, rerun a stage | — | ✅ | — | — | — |
 | Pipelines: run / rerun / cancel | ✅ / ✅ / ✅ | ✅ / ✅ / ✅ | ✅ / ✅ / ✅ | ✅ / — / ✅ | ✅ / — / — |
 | Issues / work items | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Clone from the account | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Browse, bulk clone, fetch, pull, checkout | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Self-hosted servers | Enterprise Server | Server 2022+ | Self-managed | — | ✅ |
 
 > **Status.** This is a first release. The GitHub module was checked against the live API; the other modules are covered by tests on the payloads their APIs document, and Azure DevOps is the author's daily driver. If something misbehaves on your server, please [open an issue](https://github.com/Purgator/gitops-studio/issues).
@@ -82,6 +83,11 @@ To update, install the new zip the same way. To remove the plugin, open **Settin
 | Show the exact date in the blame | **Settings → Tools → GitOps Studio → Git → Format**, for example `{author}, {date:dd/MM/yyyy} • {subject}` |
 | See what I have to push or pull | `↑2 ↓1` in the status bar; click it to fetch |
 | Delete stale local branches | **Git → Clean Up Branches…** |
+| Clone many repositories at once | **Git → Browse and Clone Repositories…** → choose the directory, tick repositories or whole folders → *Clone n Repositories* |
+| Choose how clones are arranged | In the browser, **Folders**: by project, by name prefix, both, or all in one folder. The tree shows the folders that will be created |
+| Fetch, pull or switch every clone to `master` | In the browser, *Fetch*, *Pull* or *Checkout Default Branch*. They apply to the ticked repositories, else to the highlighted rows, else to everything shown. Repositories with local changes are never switched |
+| Find the clones that lag behind | In the browser, the filter list: *Behind the remote*, *With local changes*, *Not on the default branch*, *Not cloned*, *Failed* |
+| Clone without git asking for a password | In the browser, ⚙ → *Sign Git In with the Account* (Azure DevOps, HTTPS) |
 | Turn a module on or off | **Settings → Tools → GitOps Studio → (module)** → the switch at the top |
 
 When a project has several cloud repositories, a selector appears in the tool window's title bar.
@@ -118,10 +124,11 @@ io.github.purgator.gitops
 │   ├── accounts     Accounts (no secrets), CredentialService (password safe, CLI, git credential)
 │   ├── modules      The `module` extension point and ModuleRegistry (which modules are on)
 │   ├── settings     Application settings, per-provider preferences
+│   ├── workspace    Folder layout of clones, scan of the clones on disk, repository filter (no IDE, no git)
 │   └── RepoContext  git remotes of the project → RepoTarget (repository + provider + account)
 ├── providers        github, azure, gitlab, bitbucket, gitea: one provider + one client each
-├── git              The local Git module: inline blame, ahead / behind, gitmoji, branch clean-up, sync
-└── ui               Tool window, pull request flow, pipelines, issues, settings, setup wizard
+├── git              The local Git module: inline blame, ahead / behind, gitmoji, branch clean-up, sync, bulk git
+└── ui               Tool window, pull request flow, pipelines, issues, repository browser, settings, setup wizard
 ```
 
 A few decisions worth knowing before changing things:
@@ -146,6 +153,7 @@ A few decisions worth knowing before changing things:
 - `providers/*Test` — remote URL parsing, request shapes and JSON mapping of each host, on a scripted transport.
 - `CoreTest` — URL parsing, the API client (errors, credential refresh), small helpers.
 - `GitFeaturesTest` — gitmoji suggestions, the blame parser (also against the installed git) and the ahead / behind counts.
+- `WorkspaceTest` — the folder layout, the scan of clones on disk, the repository filter, and clone / fetch / pull / checkout against the installed git on a local repository.
 - `PluginWiringTest` — boots the IDE headless with the plugin and checks that every module, action, settings page and extension declared in `plugin.xml` loads.
 - `UiSmokeTest` — builds every dialog and panel for every provider; layout mistakes only fail at creation time.
 - `LiveGitHubTest` — opt-in, read-only round trip against the real GitHub API using the `gh` login: `GITOPS_LIVE=owner/repo ./gradlew test --tests "*LiveGitHubTest*"`.
@@ -156,7 +164,7 @@ Bump `pluginVersion` in `gradle.properties`, add the notes to `CHANGELOG.md`, ta
 
 ## Privacy
 
-GitOps Studio talks only to the servers of the accounts you connect, with the credentials you chose. It collects nothing and sends nothing anywhere else. The description generator is off until you set its command; when you press *Generate*, the title, branch names, commit messages, list of changed files and, if the prompt asks for it, the current description are passed to that command and to nothing else.
+GitOps Studio talks only to the servers of the accounts you connect, with the credentials you chose. *Sign Git In with the Account* is off by default; when on, the credential of the account is handed to git through its environment, for the URLs of that account only. It collects nothing and sends nothing anywhere else. The description generator is off until you set its command; when you press *Generate*, the title, branch names, commit messages, list of changed files and, if the prompt asks for it, the current description are passed to that command and to nothing else.
 
 ## License
 

@@ -77,6 +77,24 @@ class GitOpsSettings : PersistentStateComponent<GitOpsSettings.State> {
         /** 0 turns automatic fetch off. */
         var autoFetchMinutes: Int = 0
 
+        // Repository browser
+        /** Directory the repositories are cloned into and searched for existing clones. */
+        var workspaceDirectory: String = ""
+
+        /** A [io.github.purgator.gitops.core.workspace.FolderLayout] name. */
+        var workspaceLayout: String = "OWNER_PREFIX"
+
+        /** Repositories whose names start alike get a folder from this many on. */
+        var workspaceGroupSize: Int = 2
+        var workspaceGroupDepth: Int = 2
+        var workspaceAccountId: String = ""
+        var cloneWithSsh: Boolean = false
+
+        /** Hand the account's credential to git over HTTPS instead of letting git ask for one. */
+        var gitUsesAccountCredential: Boolean = false
+        var bulkParallelism: Int = 4
+        var pullAfterCheckout: Boolean = true
+
         @XCollection(style = XCollection.Style.v2)
         var providers: MutableList<ProviderSettings> = mutableListOf()
     }

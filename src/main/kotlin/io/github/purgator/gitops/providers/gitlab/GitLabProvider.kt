@@ -36,6 +36,8 @@ object GitLabProvider : HostingProvider {
         pullRequest = "Merge Request",
         pullRequests = "Merge Requests",
         pullRequestShort = "MR",
+        owner = "Group",
+        owners = "Groups",
     )
 
     override val cliLogin = CliLogin(

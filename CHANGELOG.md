@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Repository browser
+
+*Clone from Cloud* became **Browse and Clone Repositories…** (Git menu, Tools → GitOps Studio, the tool window's gear), a window that stays open while you work.
+
+- **Every repository of the organisation** in one tree, grouped like the folders they are cloned into. What is already cloned shows its branch, the commits to push and pull and whether it has local changes; clones are recognised by their remote, wherever they sit in the directory and whatever address they were cloned from.
+- **Tick and clone**: check boxes on repositories and on folders, *Check All Shown*, *Not Cloned*, *Behind the Remote*, *Invert*…, then *Clone n Repositories*. Several are cloned at a time, each row shows its progress and how it ended, and *Stop* interrupts.
+- **Filters**: words that must all match the name or its project, `-word` to exclude, `*` as a wildcard; a project list; and *Not cloned*, *Cloned*, *Behind the remote*, *With local changes*, *Not on the default branch*, *Checked*, *Failed*.
+- **Smart folders**: by project, by name prefix, both, or everything in one folder. Names that start with the same words, separated by `.`, `-` or `_`, share a folder (`Acme.Billing.Api` and `Acme.Billing.Web` go to `Acme.Billing`); the number of repositories that makes a folder and the number of levels are yours to set. The layout is computed over the whole organisation, so a repository lands in the same place whatever you clone with it.
+- **Fetch**, **Pull** (fast-forward only) and **Checkout Default Branch** or a branch of your choice, on the ticked repositories, else the highlighted rows, else everything shown. A repository with local changes is never switched; one without the branch is skipped.
+- *Open as Project*, *Open in Browser*, *Show in File Manager*, *Copy Clone URL*; double-click a clone to open it.
+- Options: clone with SSH, prune when fetching, pull after checkout, 1 to 8 repositories at a time, and **Sign Git In with the Account** (Azure DevOps over HTTPS), which gives git the credential of the account so that it never asks for one. Off by default.
+
 ## 0.2.0
 
 ### Pull requests

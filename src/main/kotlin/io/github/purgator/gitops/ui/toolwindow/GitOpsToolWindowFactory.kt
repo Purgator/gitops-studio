@@ -32,6 +32,7 @@ import io.github.purgator.gitops.ui.GitOpsListener
 import io.github.purgator.gitops.ui.issues.IssuesPanel
 import io.github.purgator.gitops.ui.pipelines.PipelinesPanel
 import io.github.purgator.gitops.ui.pr.PullRequestsPanel
+import io.github.purgator.gitops.ui.repos.RepositoryBrowser
 import io.github.purgator.gitops.ui.settings.GitOpsConfigurable
 import io.github.purgator.gitops.ui.setup.SetupWizard
 import io.github.purgator.gitops.ui.simpleAction
@@ -74,6 +75,7 @@ private class ToolWindowController(private val project: Project, private val too
         )
         toolWindow.setAdditionalGearActions(
             DefaultActionGroup(
+                simpleAction("Browse and Clone Repositories…", AllIcons.Vcs.Clone) { RepositoryBrowser.open(project) },
                 simpleAction("GitOps Studio Settings…", AllIcons.General.Settings) {
                     ShowSettingsUtil.getInstance().showSettingsDialog(project, GitOpsConfigurable::class.java)
                 },

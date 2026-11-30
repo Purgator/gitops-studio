@@ -11,6 +11,7 @@ import io.github.purgator.gitops.core.http.instant
 import io.github.purgator.gitops.core.http.int
 import io.github.purgator.gitops.core.http.jsonOf
 import io.github.purgator.gitops.core.http.list
+import io.github.purgator.gitops.core.http.long
 import io.github.purgator.gitops.core.http.str
 import io.github.purgator.gitops.core.http.urlEncode
 import io.github.purgator.gitops.core.model.Check
@@ -93,6 +94,8 @@ class BitbucketClient(
                 webUrl = json.str("links", "html", "href"),
                 description = json.str("description"),
                 private = json.bool("is_private"),
+                defaultBranch = json.str("mainbranch", "name"),
+                sizeKb = (json.long("size") ?: 0) / 1024,
             )
         }
 
