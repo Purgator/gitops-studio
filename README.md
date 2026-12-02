@@ -83,7 +83,7 @@ To update, install the new zip the same way. To remove the plugin, open **Settin
 | Show the exact date in the blame | **Settings → Tools → GitOps Studio → Git → Format**, for example `{author}, {date:dd/MM/yyyy} • {subject}` |
 | See what I have to push or pull | `↑2 ↓1` in the status bar; click it to fetch |
 | Delete stale local branches | **Git → Clean Up Branches…** |
-| Clone many repositories at once | **Git → Browse and Clone Repositories…** → choose the directory, tick repositories or whole folders → *Clone n Repositories* |
+| Clone many repositories at once | The clone button in the title bar of the tool window, or **Git → Browse and Clone Repositories…** → choose the directory, tick repositories or whole folders → *Clone n Repositories* |
 | Choose how clones are arranged | In the browser, **Folders**: by project, by name prefix, both, or all in one folder. The tree shows the folders that will be created |
 | Fetch, pull or switch every clone to `master` | In the browser, *Fetch*, *Pull* or *Checkout Default Branch*. They apply to the ticked repositories, else to the highlighted rows, else to everything shown. Repositories with local changes are never switched |
 | Find the clones that lag behind | In the browser, the filter list: *Behind the remote*, *With local changes*, *Not on the default branch*, *Not cloned*, *Failed* |

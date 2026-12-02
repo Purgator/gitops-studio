@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 ### Repository browser
 
-*Clone from Cloud* became **Browse and Clone Repositories…** (Git menu, Tools → GitOps Studio, the tool window's gear), a window that stays open while you work.
+*Clone from Cloud* became **Browse and Clone Repositories…** (the clone button in the title bar of the tool window, the Git menu, Tools → GitOps Studio), a window that stays open while you work.
 
 - **Every repository of the organisation** in one tree, grouped like the folders they are cloned into. What is already cloned shows its branch, the commits to push and pull and whether it has local changes; clones are recognised by their remote, wherever they sit in the directory and whatever address they were cloned from.
 - **Tick and clone**: check boxes on repositories and on folders, *Check All Shown*, *Not Cloned*, *Behind the Remote*, *Invert*…, then *Clone n Repositories*. Several are cloned at a time, each row shows its progress and how it ended, and *Stop* interrupts.

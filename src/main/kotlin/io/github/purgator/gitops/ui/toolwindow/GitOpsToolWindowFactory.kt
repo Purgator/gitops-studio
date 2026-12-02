@@ -70,12 +70,15 @@ private class ToolWindowController(private val project: Project, private val too
         toolWindow.setTitleActions(
             listOf(
                 RepositorySelector(),
+                simpleAction(
+                    "Browse and Clone Repositories…", AllIcons.Vcs.Clone,
+                    "Every repository of the account: clone, fetch, pull or check out many at once",
+                ) { RepositoryBrowser.open(project) },
                 simpleAction("Refresh All", AllIcons.Actions.Refresh) { GitOps.refresh(project) },
             ),
         )
         toolWindow.setAdditionalGearActions(
             DefaultActionGroup(
-                simpleAction("Browse and Clone Repositories…", AllIcons.Vcs.Clone) { RepositoryBrowser.open(project) },
                 simpleAction("GitOps Studio Settings…", AllIcons.General.Settings) {
                     ShowSettingsUtil.getInstance().showSettingsDialog(project, GitOpsConfigurable::class.java)
                 },

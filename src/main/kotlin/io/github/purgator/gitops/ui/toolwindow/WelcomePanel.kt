@@ -33,7 +33,6 @@ class WelcomePanel(private val project: Project) : JPanel(BorderLayout()) {
                 !context.hasGitRepository() -> {
                     row { label("This project is not a git repository yet.") }
                     row {
-                        button("Browse and Clone Repositories…") { RepositoryBrowser.open(project) }
                         button("Set Up…") { SetupWizard.show(project) }
                     }
                 }
@@ -63,6 +62,10 @@ class WelcomePanel(private val project: Project) : JPanel(BorderLayout()) {
                     row { label("No cloud module is enabled yet.") }
                     row { button("Set Up…") { SetupWizard.show(project) } }
                 }
+            }
+            row {
+                button("Browse and Clone Repositories…") { RepositoryBrowser.open(project) }
+                    .comment("Every repository of a connected account: clone, fetch, pull or check out many at once.")
             }
             row {
                 link("Open settings") { ShowSettingsUtil.getInstance().showSettingsDialog(project, GitOpsConfigurable::class.java) }
