@@ -29,6 +29,7 @@ import io.github.purgator.gitops.ui.pr.ReviewerChooserDialog
 import io.github.purgator.gitops.ui.repos.RepositoryBrowser
 import io.github.purgator.gitops.ui.settings.AccountDialog
 import io.github.purgator.gitops.ui.setup.SetupWizard
+import io.github.purgator.gitops.ui.repos.PublishRepositoryDialog
 import io.github.purgator.gitops.ui.toolwindow.WelcomePanel
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -144,7 +145,9 @@ class UiSmokeTest {
         check(SetupWizard(null))
         for (id in remotes.keys) {
             val provider = ModuleRegistry.get().providerOf(id)!!
-            check(RepositoryBrowser(project, listOf(Account().apply { providerId = id; serverUrl = provider.defaultServerUrl })))
+            val account = Account().apply { providerId = id; serverUrl = provider.defaultServerUrl }
+            check(RepositoryBrowser(project, listOf(account)))
+            check(PublishRepositoryDialog(project, java.io.File(System.getProperty("java.io.tmpdir")), listOf(account)))
         }
     }
 

@@ -113,6 +113,12 @@ class RepoContext(private val project: Project) {
             .distinctBy { it.url }
     }
 
+    /** Repositories that were never given a remote: candidates for publishing. */
+    fun withoutRemote(): List<GitRepository> {
+        if (project.isDisposed) return emptyList()
+        return GitRepositoryManager.getInstance(project).repositories.filter { it.remotes.isEmpty() }
+    }
+
     fun hasGitRepository(): Boolean = !project.isDisposed && GitRepositoryManager.getInstance(project).repositories.isNotEmpty()
 
     /** Tracked remote of the current branch first, then `origin`, then the rest. */

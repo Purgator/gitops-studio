@@ -96,6 +96,38 @@ object BulkGit {
         }
     }
 
+    fun isRepository(dir: File): Boolean = File(dir, ".git").exists()
+
+    /** Turns [dir] into a git repository, on the branch the user's git configuration names. */
+    @Throws(IOException::class)
+    fun init(project: Project?, dir: File) {
+        run(project, dir, GitCommand.INIT, emptyList())
+    }
+
+    /** False for a repository that was just created. */
+    fun hasCommits(project: Project?, dir: File): Boolean =
+        succeeds(project, dir, GitCommand.REV_PARSE, "--verify", "--quiet", "HEAD")
+
+    /** The branch checked out, also before its first commit; null on a detached HEAD. */
+    fun currentBranch(project: Project?, dir: File): String? =
+        runCatching { run(project, dir, GitCommand.BRANCH, listOf("--show-current"), silent = true) }.getOrNull()
+            ?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun remotes(project: Project?, dir: File): List<String> =
+        runCatching { run(project, dir, GitCommand.REMOTE, emptyList(), silent = true) }.getOrDefault(emptyList())
+            .map { it.trim() }.filter { it.isNotEmpty() }
+
+    @Throws(IOException::class)
+    fun addRemote(project: Project?, dir: File, name: String, url: String) {
+        run(project, dir, GitCommand.REMOTE, listOf("add", name, url))
+    }
+
+    /** Pushes [branch] to [remote] and makes it the branch it tracks. */
+    @Throws(IOException::class)
+    fun push(project: Project?, dir: File, remote: String, url: String, branch: String, auth: GitAuth?) {
+        run(project, dir, GitCommand.PUSH, listOf("--set-upstream", remote, "refs/heads/$branch:refs/heads/$branch"), listOf(url), auth)
+    }
+
     @Throws(IOException::class)
     fun status(project: Project?, dir: File): WorkingCopyStatus =
         WorkingCopyStatus.parse(

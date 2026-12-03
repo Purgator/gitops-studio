@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+### Start a repository from the IDE
+
+- **A project that is not a git repository yet** no longer sends you to the setup wizard. The tool window offers **Create Git Repository** (`git init` in the project directory) and **Create and Publish…**.
+- **Publish…** creates the repository on the hosting service, makes it the remote `origin` and pushes the current branch. Choose the account, where it goes (the project on Azure DevOps, the user or an organisation on GitHub and Gitea, the namespace on GitLab, the workspace on Bitbucket), its name, and whether it is private where the service has that notion. A repository without a commit is published as is: commit, then push.
+- A git repository **without any remote** is offered the same **Publish…** instead of the message about cloud modules.
+
 ## 0.3.1
 
 ### Repository browser

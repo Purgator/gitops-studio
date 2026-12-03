@@ -111,7 +111,8 @@ private class ToolWindowController(private val project: Project, private val too
         val current = context.current()?.takeIf { it.account != null }
         val branch = current?.currentBranch
         val next = if (current == null) {
-            "welcome|" + context.targets().joinToString { it.ref.fullName } + "|" + context.unknownRemotes().joinToString { it.url }
+            "welcome|" + context.targets().joinToString { it.ref.fullName } + "|" + context.unknownRemotes().joinToString { it.url } +
+                "|" + context.hasGitRepository() + "|" + context.withoutRemote().joinToString { it.root.path }
         } else {
             listOf(current.git.root.path, current.ref.providerId, current.ref.fullName, current.account?.id).joinToString("|")
         }

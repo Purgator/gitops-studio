@@ -30,6 +30,8 @@ object AzureDevOpsProvider : HostingProvider {
     override val defaultServerUrl = "https://dev.azure.com/"
     override val requiresOrganization = true
     override val tokenScopesHint = "Scopes: Code (read & write), Build (read & execute), Work Items (read & write), Identity (read)."
+    override val repositoryHasVisibility = false
+    override val repositoryHasDescription = false
 
     override val capabilities = setOf(
         Capability.DRAFT_PR, Capability.REVIEWERS, Capability.LABELS, Capability.LINK_ISSUES, Capability.TRANSITION_ISSUES, Capability.AUTO_COMPLETE,

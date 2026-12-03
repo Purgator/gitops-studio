@@ -24,6 +24,7 @@ import io.github.purgator.gitops.core.model.MergeOptions
 import io.github.purgator.gitops.core.model.MergeStrategy
 import io.github.purgator.gitops.core.model.NewIssue
 import io.github.purgator.gitops.core.model.NewPullRequest
+import io.github.purgator.gitops.core.model.NewRepository
 import io.github.purgator.gitops.core.model.PipelineDefinition
 import io.github.purgator.gitops.core.model.PipelineJob
 import io.github.purgator.gitops.core.model.PipelineRun
@@ -84,20 +85,41 @@ class BitbucketClient(
             "pagelen" to 100,
             "sort" to "-updated_on",
             "q" to query.trim().takeIf { it.isNotEmpty() }?.let { "name ~ ${quote(it)}" },
-        ).list("values").map { json ->
-            val clone = json.list("links", "clone").associate { it.str("name") to it.str("href") }
-            RemoteRepository(
-                fullName = json.str("full_name"),
-                // The https clone URL embeds the user name (`https://user@bitbucket.org/...`).
-                httpUrl = clone["https"].orEmpty().replace(Regex("^(https?://)[^@/]+@"), "$1"),
-                sshUrl = clone["ssh"].orEmpty(),
-                webUrl = json.str("links", "html", "href"),
-                description = json.str("description"),
-                private = json.bool("is_private"),
-                defaultBranch = json.str("mainbranch", "name"),
-                sizeKb = (json.long("size") ?: 0) / 1024,
-            )
-        }
+        ).list("values").map(::toRepository)
+
+    override fun listOwners(): List<String> =
+        api.get("workspaces", "pagelen" to 100).list("values").map { it.str("slug") }.filter { it.isNotBlank() }
+
+    /** The repository slug is the name in lower case, with dashes for what a URL cannot hold. */
+    override fun createRepository(request: NewRepository): RemoteRepository {
+        val slug = request.name.lowercase().replace(Regex("[^a-z0-9._-]+"), "-").trim('-')
+        return toRepository(
+            api.post(
+                "repositories/${urlEncode(request.owner)}/${urlEncode(slug)}",
+                jsonOf(
+                    "scm" to "git",
+                    "name" to request.name,
+                    "is_private" to request.private,
+                    "description" to request.description.ifBlank { null },
+                ),
+            ),
+        )
+    }
+
+    private fun toRepository(json: JsonElement): RemoteRepository {
+        val clone = json.list("links", "clone").associate { it.str("name") to it.str("href") }
+        return RemoteRepository(
+            fullName = json.str("full_name"),
+            // The https clone URL embeds the user name (`https://user@bitbucket.org/...`).
+            httpUrl = clone["https"].orEmpty().replace(Regex("^(https?://)[^@/]+@"), "$1"),
+            sshUrl = clone["ssh"].orEmpty(),
+            webUrl = json.str("links", "html", "href"),
+            description = json.str("description"),
+            private = json.bool("is_private"),
+            defaultBranch = json.str("mainbranch", "name"),
+            sizeKb = (json.long("size") ?: 0) / 1024,
+        )
+    }
 
     // ---------------------------------------------------------------- pull requests
 

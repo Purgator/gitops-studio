@@ -25,6 +25,7 @@ import io.github.purgator.gitops.core.model.MergeStatus
 import io.github.purgator.gitops.core.model.MergeStrategy
 import io.github.purgator.gitops.core.model.NewIssue
 import io.github.purgator.gitops.core.model.NewPullRequest
+import io.github.purgator.gitops.core.model.NewRepository
 import io.github.purgator.gitops.core.model.PipelineDefinition
 import io.github.purgator.gitops.core.model.PipelineJob
 import io.github.purgator.gitops.core.model.PipelineRun
@@ -92,21 +93,31 @@ class GiteaClient(
         } else {
             api.get("repos/search", "q" to text, "limit" to PAGE).list("data")
         }
-        return repos.map {
-            RemoteRepository(
-                fullName = it.str("full_name"),
-                httpUrl = it.str("clone_url"),
-                sshUrl = it.str("ssh_url"),
-                webUrl = it.str("html_url"),
-                description = it.str("description"),
-                private = it.bool("private"),
-                defaultBranch = it.str("default_branch"),
-                fork = it.bool("fork"),
-                archived = it.bool("archived"),
-                sizeKb = it.long("size") ?: 0,
-            )
-        }
+        return repos.map(::toRepository)
     }
+
+    override fun listOwners(): List<String> =
+        (listOf(currentUser().login) + api.get("user/orgs", "limit" to PAGE).list().map { it.str("username").ifBlank { it.str("name") } })
+            .filter { it.isNotBlank() }.distinct()
+
+    override fun createRepository(request: NewRepository): RemoteRepository {
+        val body = jsonOf("name" to request.name, "description" to request.description.ifBlank { null }, "private" to request.private)
+        val personal = request.owner.isBlank() || request.owner.equals(currentUser().login, ignoreCase = true)
+        return toRepository(api.post(if (personal) "user/repos" else "orgs/${urlEncode(request.owner)}/repos", body))
+    }
+
+    private fun toRepository(json: JsonElement) = RemoteRepository(
+        fullName = json.str("full_name"),
+        httpUrl = json.str("clone_url"),
+        sshUrl = json.str("ssh_url"),
+        webUrl = json.str("html_url"),
+        description = json.str("description"),
+        private = json.bool("private"),
+        defaultBranch = json.str("default_branch"),
+        fork = json.bool("fork"),
+        archived = json.bool("archived"),
+        sizeKb = json.long("size") ?: 0,
+    )
 
     // ---------------------------------------------------------------- pull requests
 

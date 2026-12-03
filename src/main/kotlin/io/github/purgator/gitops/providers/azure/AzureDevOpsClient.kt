@@ -26,6 +26,7 @@ import io.github.purgator.gitops.core.model.MergeStatus
 import io.github.purgator.gitops.core.model.MergeStrategy
 import io.github.purgator.gitops.core.model.NewIssue
 import io.github.purgator.gitops.core.model.NewPullRequest
+import io.github.purgator.gitops.core.model.NewRepository
 import io.github.purgator.gitops.core.model.PipelineDefinition
 import io.github.purgator.gitops.core.model.PipelineJob
 import io.github.purgator.gitops.core.model.PipelineRun
@@ -42,6 +43,7 @@ import io.github.purgator.gitops.core.model.User
 import io.github.purgator.gitops.core.model.Vote
 import io.github.purgator.gitops.core.provider.HostingClient
 import io.github.purgator.gitops.core.provider.SecretSource
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /** Azure DevOps Services / Server REST client. [serverUrl] is the organisation (collection) URL. */
@@ -90,21 +92,34 @@ class AzureDevOpsClient(
     override fun listRepositories(query: String): List<RemoteRepository> =
         api.get("_apis/git/repositories", version).list("value")
             .filter { !it.bool("isDisabled") }
-            .map {
-                RemoteRepository(
-                    fullName = "${it.str("project", "name")}/${it.str("name")}",
-                    httpUrl = it.str("remoteUrl"),
-                    sshUrl = it.str("sshUrl"),
-                    webUrl = it.str("webUrl"),
-                    description = it.str("project", "description"),
-                    private = it.str("project", "visibility") != "public",
-                    defaultBranch = it.str("defaultBranch").removePrefix(HEADS),
-                    fork = it.bool("isFork"),
-                    sizeKb = (it.long("size") ?: 0) / 1024,
-                )
-            }
+            .map(::toRepository)
             .filter { query.isBlank() || it.fullName.contains(query.trim(), ignoreCase = true) }
             .sortedBy { it.fullName.lowercase() }
+
+    /** The projects of the organisation: a repository always lives in one. */
+    override fun listOwners(): List<String> =
+        api.get("_apis/projects", "\$top" to 1000, "stateFilter" to "wellFormed", version).list("value")
+            .map { it.str("name") }
+            .filter { it.isNotBlank() }
+            .sortedBy { it.lowercase() }
+
+    /** Visibility and description belong to the project, so only the name is sent. */
+    override fun createRepository(request: NewRepository): RemoteRepository {
+        if (request.owner.isBlank()) throw IOException("Choose the project the repository goes into.")
+        return toRepository(api.post("${urlEncode(request.owner)}/_apis/git/repositories", jsonOf("name" to request.name), version))
+    }
+
+    private fun toRepository(json: JsonElement) = RemoteRepository(
+        fullName = "${json.str("project", "name")}/${json.str("name")}",
+        httpUrl = json.str("remoteUrl"),
+        sshUrl = json.str("sshUrl"),
+        webUrl = json.str("webUrl"),
+        description = json.str("project", "description"),
+        private = json.str("project", "visibility") != "public",
+        defaultBranch = json.str("defaultBranch").removePrefix(HEADS),
+        fork = json.bool("isFork"),
+        sizeKb = (json.long("size") ?: 0) / 1024,
+    )
 
     // ---------------------------------------------------------------- pull requests
 

@@ -26,6 +26,7 @@ import io.github.purgator.gitops.core.model.MergeStatus
 import io.github.purgator.gitops.core.model.MergeStrategy
 import io.github.purgator.gitops.core.model.NewIssue
 import io.github.purgator.gitops.core.model.NewPullRequest
+import io.github.purgator.gitops.core.model.NewRepository
 import io.github.purgator.gitops.core.model.PipelineDefinition
 import io.github.purgator.gitops.core.model.PipelineJob
 import io.github.purgator.gitops.core.model.PipelineRun
@@ -99,6 +100,16 @@ class GitHubClient(
         return mine.filter { it.fullName.contains(text, ignoreCase = true) }.ifEmpty {
             api.get("search/repositories", "q" to text, "per_page" to 30).list("items").map(::toRepository)
         }
+    }
+
+    override fun listOwners(): List<String> =
+        (listOf(currentUser().login) + api.get("user/orgs", "per_page" to 100).list().map { it.str("login") })
+            .filter { it.isNotBlank() }.distinct()
+
+    override fun createRepository(request: NewRepository): RemoteRepository {
+        val body = jsonOf("name" to request.name, "description" to request.description.ifBlank { null }, "private" to request.private)
+        val personal = request.owner.isBlank() || request.owner.equals(currentUser().login, ignoreCase = true)
+        return toRepository(api.post(if (personal) "user/repos" else "orgs/${urlEncode(request.owner)}/repos", body))
     }
 
     private fun toRepository(json: JsonElement) = RemoteRepository(

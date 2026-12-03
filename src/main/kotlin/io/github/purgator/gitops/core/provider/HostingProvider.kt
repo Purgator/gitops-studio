@@ -8,6 +8,7 @@ import io.github.purgator.gitops.core.model.IssueFilter
 import io.github.purgator.gitops.core.model.MergeOptions
 import io.github.purgator.gitops.core.model.MergeStrategy
 import io.github.purgator.gitops.core.model.NewIssue
+import io.github.purgator.gitops.core.model.NewRepository
 import io.github.purgator.gitops.core.model.NewPullRequest
 import io.github.purgator.gitops.core.model.PipelineDefinition
 import io.github.purgator.gitops.core.model.PipelineJob
@@ -115,6 +116,12 @@ interface HostingProvider {
 
     val cliLogin: CliLogin? get() = null
 
+    /** False when a repository takes the visibility of what holds it (an Azure DevOps project). */
+    val repositoryHasVisibility: Boolean get() = true
+
+    /** False when a new repository cannot carry a description. */
+    val repositoryHasDescription: Boolean get() = true
+
     /** Page where the user creates a token, ideally with name and scopes pre-filled. */
     fun tokenCreationUrl(serverUrl: String): String
 
@@ -163,6 +170,11 @@ interface HostingClient {
     fun repoInfo(repo: RepoRef): RepoInfo
 
     fun listRepositories(query: String): List<RemoteRepository> = unsupported()
+
+    /** Where the account can create a repository (user, organisations, groups, projects), the usual choice first. */
+    fun listOwners(): List<String> = unsupported()
+
+    fun createRepository(request: NewRepository): RemoteRepository = unsupported()
 
     // Pull requests
     fun listPullRequests(repo: RepoRef, filter: PrFilter): List<PullRequest>

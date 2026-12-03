@@ -25,6 +25,7 @@ import io.github.purgator.gitops.core.model.MergeStatus
 import io.github.purgator.gitops.core.model.MergeStrategy
 import io.github.purgator.gitops.core.model.NewIssue
 import io.github.purgator.gitops.core.model.NewPullRequest
+import io.github.purgator.gitops.core.model.NewRepository
 import io.github.purgator.gitops.core.model.PipelineDefinition
 import io.github.purgator.gitops.core.model.PipelineJob
 import io.github.purgator.gitops.core.model.PipelineRun
@@ -85,19 +86,42 @@ class GitLabClient(
             "order_by" to "last_activity_at",
             "per_page" to PAGE,
             "simple" to true,
-        ).list().map {
-            RemoteRepository(
-                fullName = it.str("path_with_namespace"),
-                httpUrl = it.str("http_url_to_repo"),
-                sshUrl = it.str("ssh_url_to_repo"),
-                webUrl = it.str("web_url"),
-                description = it.str("description"),
-                // `simple=true` omits visibility for some versions; assume private when unknown.
-                private = it.str("visibility") != "public",
-                defaultBranch = it.str("default_branch"),
-                archived = it.bool("archived"),
-            )
-        }
+        ).list().map(::toRepository)
+
+    /** The user's own namespace, then the groups. */
+    override fun listOwners(): List<String> =
+        api.get("namespaces", "per_page" to 100).list()
+            .sortedBy { it.str("kind") != "user" }
+            .map { it.str("full_path") }
+            .filter { it.isNotBlank() }
+
+    override fun createRepository(request: NewRepository): RemoteRepository {
+        val namespace = request.owner.takeIf { it.isNotBlank() }?.let { api.get("namespaces/${urlEncode(it)}").long("id") }
+        return toRepository(
+            api.post(
+                "projects",
+                jsonOf(
+                    "name" to request.name,
+                    "path" to request.name,
+                    "namespace_id" to namespace,
+                    "description" to request.description.ifBlank { null },
+                    "visibility" to if (request.private) "private" else "public",
+                ),
+            ),
+        )
+    }
+
+    private fun toRepository(json: JsonElement) = RemoteRepository(
+        fullName = json.str("path_with_namespace"),
+        httpUrl = json.str("http_url_to_repo"),
+        sshUrl = json.str("ssh_url_to_repo"),
+        webUrl = json.str("web_url"),
+        description = json.str("description"),
+        // `simple=true` omits visibility for some versions; assume private when unknown.
+        private = json.str("visibility") != "public",
+        defaultBranch = json.str("default_branch"),
+        archived = json.bool("archived"),
+    )
 
     // ---------------------------------------------------------------- merge requests
 

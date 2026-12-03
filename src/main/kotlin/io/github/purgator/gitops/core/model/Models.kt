@@ -256,6 +256,14 @@ data class RemoteRepository(
     val name: String get() = fullName.substringAfterLast('/')
 }
 
+/** A repository to create. [owner] is one of [io.github.purgator.gitops.core.provider.HostingClient.listOwners]. */
+data class NewRepository(
+    val owner: String,
+    val name: String,
+    val description: String = "",
+    val private: Boolean = true,
+)
+
 data class RepoInfo(
     val defaultBranch: String,
     val webUrl: String,

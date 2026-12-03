@@ -7,11 +7,18 @@ import com.intellij.ui.dsl.builder.panel
 import com.intellij.util.ui.JBUI
 import io.github.purgator.gitops.core.RepoContext
 import io.github.purgator.gitops.core.modules.ModuleRegistry
+import io.github.purgator.gitops.core.accounts.Account
+import io.github.purgator.gitops.core.util.runWithProgress
+import io.github.purgator.gitops.git.BulkGit
+import io.github.purgator.gitops.git.RepositoryPublisher
 import io.github.purgator.gitops.ui.GitOpsIcons
+import io.github.purgator.gitops.ui.GitOpsListener
+import io.github.purgator.gitops.ui.repos.PublishRepositoryDialog
 import io.github.purgator.gitops.ui.repos.RepositoryBrowser
 import io.github.purgator.gitops.ui.settings.GitOpsConfigurable
 import io.github.purgator.gitops.ui.setup.SetupWizard
 import java.awt.BorderLayout
+import java.io.File
 import javax.swing.JPanel
 
 /** Shown instead of empty lists while nothing is connected: says exactly what is missing and offers the fix. */
@@ -21,6 +28,8 @@ class WelcomePanel(private val project: Project) : JPanel(BorderLayout()) {
         val registry = ModuleRegistry.get()
         val pending = context.targets().filter { it.account == null }
         val unknown = context.unknownRemotes()
+        val bare = context.withoutRemote()
+        val accounts = PublishRepositoryDialog.accounts()
 
         val content = panel {
             row {
@@ -32,8 +41,23 @@ class WelcomePanel(private val project: Project) : JPanel(BorderLayout()) {
             when {
                 !context.hasGitRepository() -> {
                     row { label("This project is not a git repository yet.") }
-                    row {
-                        button("Set Up…") { SetupWizard.show(project) }
+                    val dir = projectDirectory()
+                    if (dir != null) {
+                        row {
+                            button("Create Git Repository") { createRepository(dir) }
+                            if (accounts.isNotEmpty()) {
+                                button("Create and Publish…") { PublishRepositoryDialog(project, dir, accounts).show() }
+                            }
+                        }
+                        row {
+                            comment(
+                                "Runs <code>git init</code> in ${dir.path}." +
+                                    if (accounts.isNotEmpty()) " Publishing also creates the repository on ${hosts(accounts)} and pushes." else "",
+                            )
+                        }
+                    }
+                    if (accounts.isEmpty()) {
+                        row { link("Connect an account to publish it") { SetupWizard.show(project) } }
                     }
                 }
                 pending.isNotEmpty() -> {
@@ -58,6 +82,21 @@ class WelcomePanel(private val project: Project) : JPanel(BorderLayout()) {
                     }
                     row { button("Set Up…") { SetupWizard.show(project) } }
                 }
+                bare.isNotEmpty() -> {
+                    for (repo in bare) {
+                        val dir = File(repo.root.path)
+                        row { label("${dir.name} has no remote yet.") }
+                        row {
+                            if (accounts.isNotEmpty()) {
+                                button("Publish…") { PublishRepositoryDialog(project, dir, accounts).show() }
+                                    .comment("Creates its repository on ${hosts(accounts)}, makes it the remote and pushes.")
+                            } else {
+                                button("Connect an Account…") { SetupWizard.show(project) }
+                                    .comment("With an account connected, the repository can be created on the hosting service from here.")
+                            }
+                        }
+                    }
+                }
                 else -> {
                     row { label("No cloud module is enabled yet.") }
                     row { button("Set Up…") { SetupWizard.show(project) } }
@@ -73,5 +112,20 @@ class WelcomePanel(private val project: Project) : JPanel(BorderLayout()) {
         }
         content.border = JBUI.Borders.empty(16, 20)
         add(ScrollPaneFactory.createScrollPane(content, true), BorderLayout.CENTER)
+    }
+
+    private fun projectDirectory(): File? =
+        project.takeUnless { it.isDefault }?.basePath?.let(::File)?.takeIf { it.isDirectory }
+
+    private fun hosts(accounts: List<Account>): String =
+        accounts.singleOrNull()?.displayName ?: "the account you pick"
+
+    private fun createRepository(dir: File) {
+        project.runWithProgress("Creating the git repository", {
+            if (!BulkGit.isRepository(dir)) BulkGit.init(project, dir)
+            RepositoryPublisher.register(project, dir)
+        }) {
+            project.messageBus.syncPublisher(GitOpsListener.TOPIC).targetChanged()
+        }
     }
 }
