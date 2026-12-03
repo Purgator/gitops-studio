@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+### Repository browser
+
+- **Size of what you clone**: the *Clone* button and the summary line give the total size of the ticked repositories (`Clone 50 Repositories (1.2 GB)`), every folder shows the size of what it holds, and so does a selection of several rows. Sizes are the ones the service reports; repositories without one are counted apart.
+- **Filters are check boxes**: *Show* **Cloned** / **Not cloned**, and *Only* **Behind the remote**, **Local changes**, **Not on the default branch**, **Checked**, **Failed**, which combine. The project list became a button that opens a list of check boxes, with *All* and *None*. The text filter stays next to them.
+- **Check or uncheck several rows at once**: select rows (Shift or Ctrl + click, Ctrl+A), then press Space or click the box of one of them and they all follow. *Check Selected Rows* and *Uncheck Selected Rows* are also in the toolbar and in the context menu. Tick everything, select the fifty you do not want, untick them in one go.
+
 ## 0.3.0
 
 ### Repository browser

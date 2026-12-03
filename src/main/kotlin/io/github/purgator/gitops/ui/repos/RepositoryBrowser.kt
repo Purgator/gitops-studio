@@ -22,8 +22,10 @@ import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.TextFieldWithBrowseButton
+import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.ui.CheckBoxList
 import com.intellij.ui.CheckboxTree
 import com.intellij.ui.CheckboxTreeBase
 import com.intellij.ui.CheckboxTreeListener
@@ -36,6 +38,8 @@ import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SearchTextField
 import com.intellij.ui.SimpleListCellRenderer
 import com.intellij.ui.SimpleTextAttributes
+import com.intellij.ui.components.ActionLink
+import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.AlignX
@@ -75,7 +79,9 @@ import io.github.purgator.gitops.ui.Html
 import io.github.purgator.gitops.ui.copyToClipboard
 import io.github.purgator.gitops.ui.setup.SetupWizard
 import io.github.purgator.gitops.ui.simpleAction
+import java.awt.BorderLayout
 import java.awt.Dimension
+import java.awt.FlowLayout
 import java.awt.event.MouseEvent
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -85,6 +91,7 @@ import javax.swing.DefaultComboBoxModel
 import javax.swing.Icon
 import javax.swing.JButton
 import javax.swing.JComponent
+import javax.swing.JPanel
 import javax.swing.JProgressBar
 import javax.swing.JTree
 import javax.swing.ToolTipManager
@@ -118,19 +125,6 @@ private class FolderNode(val name: String, val location: String) : CheckedTreeNo
 
 private class RepoNode(val entry: RepoEntry) : CheckedTreeNode(entry)
 
-private enum class StatusFilter(val label: String) {
-    ALL("All repositories"),
-    NOT_CLONED("Not cloned"),
-    CLONED("Cloned"),
-    BEHIND("Behind the remote"),
-    CHANGES("With local changes"),
-    OFF_DEFAULT("Not on the default branch"),
-    CHECKED("Checked"),
-    FAILED("Failed");
-
-    override fun toString(): String = label
-}
-
 private class LayoutChoice(val layout: FolderLayout, val label: String) {
     override fun toString(): String = label
 }
@@ -148,8 +142,18 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
 
     private val account = ComboBox(DefaultComboBoxModel(accounts.toTypedArray()))
     private val search = SearchTextField(false)
-    private val ownerFilter = ComboBox<String>()
-    private val statusFilter = ComboBox(StatusFilter.entries.toTypedArray())
+    // Filters: what to show, then conditions that all have to hold.
+    private val showCloned = JBCheckBox("Cloned", true)
+    private val showNotCloned = JBCheckBox("Not cloned", true)
+    private val onlyBehind = JBCheckBox("Behind the remote")
+    private val onlyChanges = JBCheckBox("Local changes")
+    private val onlyOffDefault = JBCheckBox("Not on the default branch")
+    private val onlyChecked = JBCheckBox("Checked")
+    private val onlyFailed = JBCheckBox("Failed")
+    private val filterBoxes get() = listOf(showCloned, showNotCloned, onlyBehind, onlyChanges, onlyOffDefault, onlyChecked, onlyFailed)
+    private val ownersButton = JButton()
+    private var owners: List<String> = emptyList()
+    private val hiddenOwners = HashSet<String>()
     private val directory = TextFieldWithBrowseButton()
     private val layout = ComboBox<LayoutChoice>()
     private val groupSize = JBIntSpinner(settings.workspaceGroupSize.coerceIn(2, 20), 2, 20)
@@ -175,6 +179,10 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
     private var scanSequence = 0
     private var building = false
     private var running: BulkHandle? = null
+    private val toggledNodes = ArrayList<CheckedTreeNode>()
+    private var lastSelection: List<TreePath> = emptyList()
+    private var previousSelection: List<TreePath> = emptyList()
+    private var selectionChangedAt = 0L
     private var runningTotal = 0
 
     private val provider: HostingProvider?
@@ -195,6 +203,16 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
     private val openAction by lazy { simpleAction("Open as Project", AllIcons.Actions.MenuOpen, enabled = { single()?.clone != null }) { single()?.clone?.let { openProject(it.dir) } } }
     private val browseAction by lazy { simpleAction("Open in Browser", AllIcons.General.Web, enabled = { single() != null }) { single()?.let { BrowserUtil.browse(it.repo.webUrl) } } }
     private val revealAction by lazy { simpleAction("Show in File Manager", enabled = { single()?.clone != null }) { single()?.clone?.let { RevealFileAction.openDirectory(it.dir) } } }
+    private val checkSelectedAction by lazy {
+        simpleAction("Check Selected Rows", AllIcons.Actions.Checked, "Tick every repository of the selected rows", { tree.selectionCount > 0 }) {
+            setChecked(selectedEntries(), true)
+        }
+    }
+    private val uncheckSelectedAction by lazy {
+        simpleAction("Uncheck Selected Rows", AllIcons.Actions.Cancel, "Untick every repository of the selected rows", { tree.selectionCount > 0 }) {
+            setChecked(selectedEntries(), false)
+        }
+    }
     private val copyUrlAction by lazy { simpleAction("Copy Clone URL", AllIcons.Actions.Copy, enabled = { single() != null }) { single()?.let { copyToClipboard(cloneUrl(it)) } } }
 
     init {
@@ -213,7 +231,12 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
         directory.text = settings.workspaceDirectory.ifBlank { defaultDirectory() }
         directory.addBrowseFolderListener(project, FileChooserDescriptorFactory.createSingleFolderDescriptor().withTitle("Workspace Directory"))
         progress.isVisible = false
-        ownerFilter.isVisible = false
+        ownersButton.isVisible = false
+        ownersButton.addActionListener { chooseOwners() }
+        onlyBehind.toolTipText = "Commits to pull, as of the last fetch"
+        onlyChanges.toolTipText = "Tracked files modified or staged"
+        onlyChecked.toolTipText = "Review what is ticked"
+        onlyFailed.toolTipText = "Repositories the last operation failed on"
         stop.isVisible = false
         stop.addActionListener { running?.cancel() }
         hint.foreground = Html.gray
@@ -224,10 +247,19 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
         tree.emptyText.text = "Loading…"
         tree.addCheckboxTreeListener(object : CheckboxTreeListener {
             override fun nodeStateChanged(node: CheckedTreeNode) {
-                if (!building) syncChecks()
+                if (building) return
+                // One click reports the box, its folder and its children: handle them as one change.
+                toggledNodes += node
+                if (toggledNodes.size == 1) onEdt { boxesToggled() }
             }
         })
-        tree.addTreeSelectionListener { updateHint() }
+        tree.addTreeSelectionListener {
+            previousSelection = lastSelection
+            lastSelection = tree.selectionPaths.orEmpty().toList()
+            selectionChangedAt = System.currentTimeMillis()
+            updateHint()
+            updateSummary()
+        }
         tree.addTreeExpansionListener(object : TreeExpansionListener {
             override fun treeExpanded(event: TreeExpansionEvent) = remember(event, false)
             override fun treeCollapsed(event: TreeExpansionEvent) = remember(event, true)
@@ -257,8 +289,7 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
         search.addDocumentListener(object : DocumentAdapter() {
             override fun textChanged(e: DocumentEvent) = later(200) { rebuildTree() }
         })
-        ownerFilter.addActionListener { if (!building) rebuildTree() }
-        statusFilter.addActionListener { rebuildTree() }
+        filterBoxes.forEach { box -> box.addActionListener { rebuildTree() } }
         layout.addActionListener {
             if (building) return@addActionListener
             settings.workspaceLayout = (layout.selectedItem as? LayoutChoice)?.layout?.name ?: settings.workspaceLayout
@@ -315,8 +346,17 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
             row {
                 cell(account).gap(RightGap.SMALL)
                 cell(search).align(AlignX.FILL).resizableColumn().gap(RightGap.SMALL)
-                cell(ownerFilter).gap(RightGap.SMALL)
-                cell(statusFilter)
+                cell(ownersButton)
+            }
+            row("Show:") {
+                cell(showCloned).gap(RightGap.SMALL)
+                cell(showNotCloned)
+                label("Only:").gap(RightGap.SMALL)
+                cell(onlyBehind).gap(RightGap.SMALL)
+                cell(onlyChanges).gap(RightGap.SMALL)
+                cell(onlyOffDefault).gap(RightGap.SMALL)
+                cell(onlyChecked).gap(RightGap.SMALL)
+                cell(onlyFailed)
             }
             row { cell(toolbar.component).align(AlignX.FILL) }
             row { cell(ScrollPaneFactory.createScrollPane(tree)).align(Align.FILL) }.resizableRow()
@@ -368,11 +408,10 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
             tree.emptyText.text = "No repository matches"
             entries = loaded
             checked.retainAll(loaded.map { it.key }.toSet())
-            building = true
-            val owners = loaded.map { it.repo.owner }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
-            ownerFilter.model = DefaultComboBoxModel((listOf(ALL_OWNERS) + owners).toTypedArray())
-            ownerFilter.isVisible = owners.size > 1
-            building = false
+            owners = loaded.map { it.repo.owner }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
+            hiddenOwners.retainAll(owners.toSet())
+            ownersButton.isVisible = owners.size > 1
+            updateOwnersButton()
             plan()
             rebuildTree()
             scanLocal()
@@ -425,7 +464,7 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
                 statusPool.execute {
                     if (request == scanSequence && !isDisposed) refreshStatus(entry)
                     repaintSoon()
-                    if (left.decrementAndGet() == 0) onEdt { if (request == scanSequence && statusFilter.selectedItem != StatusFilter.ALL) rebuildTree() }
+                    if (left.decrementAndGet() == 0) onEdt { if (request == scanSequence && (onlyBehind.isSelected || onlyChanges.isSelected || onlyOffDefault.isSelected)) rebuildTree() }
                 }
             }
         }
@@ -453,27 +492,68 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
 
     // ------------------------------------------------------------------ tree
 
-    private fun matches(entry: RepoEntry, query: RepoQuery, owner: String?, filter: StatusFilter): Boolean {
-        if (owner != null && entry.repo.owner != owner) return false
+    private fun offDefault(entry: RepoEntry): Boolean =
+        entry.clone != null && entry.repo.defaultBranch.isNotEmpty() && entry.branch != entry.repo.defaultBranch
+
+    private fun matches(entry: RepoEntry, query: RepoQuery): Boolean {
+        if (entry.repo.owner in hiddenOwners) return false
         if (!query.isEmpty && !query.matches(entry.repo.fullName)) return false
+        if (!(if (entry.clone != null) showCloned else showNotCloned).isSelected) return false
         val status = entry.status
-        return when (filter) {
-            StatusFilter.ALL -> true
-            StatusFilter.NOT_CLONED -> entry.clone == null
-            StatusFilter.CLONED -> entry.clone != null
-            StatusFilter.BEHIND -> status != null && status.behind > 0
-            StatusFilter.CHANGES -> status != null && status.dirty
-            StatusFilter.OFF_DEFAULT -> entry.clone != null && entry.repo.defaultBranch.isNotEmpty() && entry.branch != entry.repo.defaultBranch
-            StatusFilter.CHECKED -> entry.key in checked
-            StatusFilter.FAILED -> (entry.job as? JobState.Finished)?.outcome is Outcome.Failed
+        return (!onlyBehind.isSelected || (status?.behind ?: 0) > 0) &&
+            (!onlyChanges.isSelected || status?.dirty == true) &&
+            (!onlyOffDefault.isSelected || offDefault(entry)) &&
+            (!onlyChecked.isSelected || entry.key in checked) &&
+            (!onlyFailed.isSelected || (entry.job as? JobState.Finished)?.outcome is Outcome.Failed)
+    }
+
+    private fun filtering(): Boolean =
+        hiddenOwners.isNotEmpty() || !showCloned.isSelected || !showNotCloned.isSelected ||
+            listOf(onlyBehind, onlyChanges, onlyOffDefault, onlyChecked, onlyFailed).any { it.isSelected }
+
+    private fun updateOwnersButton() {
+        val word = provider?.terms?.owners ?: "Owners"
+        val visible = owners.size - hiddenOwners.size
+        ownersButton.text = if (hiddenOwners.isEmpty()) "$word: all" else "$word: $visible of ${owners.size}"
+    }
+
+    /** A list of check boxes under the button, one per project (owner, group, …). */
+    private fun chooseOwners() {
+        val list = CheckBoxList<String>()
+        owners.forEach { list.addItem(it, it, it !in hiddenOwners) }
+        fun changed() {
+            updateOwnersButton()
+            rebuildTree()
         }
+        list.setCheckBoxListListener { index, selected ->
+            val owner = list.getItemAt(index) ?: return@setCheckBoxListListener
+            if (selected) hiddenOwners -= owner else hiddenOwners += owner
+            changed()
+        }
+        fun setAll(selected: Boolean) {
+            hiddenOwners.clear()
+            if (!selected) hiddenOwners += owners
+            owners.forEach { list.setItemSelected(it, selected) }
+            list.repaint()
+            changed()
+        }
+        val links = JPanel(FlowLayout(FlowLayout.LEFT, JBUI.scale(10), JBUI.scale(4))).apply {
+            add(ActionLink("All") { setAll(true) })
+            add(ActionLink("None") { setAll(false) })
+        }
+        val content = JPanel(BorderLayout()).apply {
+            add(links, BorderLayout.NORTH)
+            add(ScrollPaneFactory.createScrollPane(list, true), BorderLayout.CENTER)
+            preferredSize = Dimension(JBUI.scale(300), JBUI.scale(360))
+        }
+        JBPopupFactory.getInstance().createComponentPopupBuilder(content, list)
+            .setRequestFocus(true).setResizable(true).setMovable(false)
+            .createPopup().showUnderneathOf(ownersButton)
     }
 
     private fun rebuildTree() {
         val query = RepoQuery(search.text)
-        val owner = (ownerFilter.selectedItem as? String)?.takeUnless { it == ALL_OWNERS }
-        val filter = statusFilter.selectedItem as? StatusFilter ?: StatusFilter.ALL
-        shown = entries.filter { matches(it, query, owner, filter) }
+        shown = entries.filter { matches(it, query) }
 
         building = true
         root.removeAllChildren()
@@ -490,7 +570,7 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
         applyChecks()
         (tree.model as DefaultTreeModel).reload()
         // A filter is a search: show what it found. Otherwise keep the folders as the user left them.
-        val expandAll = !query.isEmpty || filter != StatusFilter.ALL
+        val expandAll = !query.isEmpty || filtering()
         folders.values.forEach { node ->
             val hidden = collapsed.any { node.location == it || node.location.startsWith("$it/") }
             if (expandAll || !hidden) tree.expandPath(TreePath(node.path))
@@ -535,7 +615,42 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
 
     private fun syncChecks() {
         for (node in repoNodes()) if (node.isChecked) checked += node.entry.key else checked -= node.entry.key
+    }
+
+    private fun entriesUnder(node: Any?): List<RepoEntry> = when (node) {
+        is RepoNode -> listOf(node.entry)
+        is CheckedTreeNode -> repoNodes(node).map { it.entry }.toList()
+        else -> emptyList()
+    }
+
+    /**
+     * A box changed, by a click or the space bar. When its row is one of several selected rows, they all
+     * follow it: selecting a range and ticking one box ticks the range. A click on a box narrows the
+     * selection to that row just before, hence the look at the selection it replaced.
+     */
+    private fun boxesToggled() {
+        val toggled = toggledNodes.toList()
+        toggledNodes.clear()
+        syncChecks()
+        val current = tree.selectionPaths.orEmpty().toList()
+        val recent = previousSelection.takeIf { System.currentTimeMillis() - selectionChangedAt < 800 }.orEmpty()
+        val group = listOf(current, recent).firstOrNull { paths -> paths.size > 1 && paths.any { it.lastPathComponent in toggled } }
+        if (group != null) {
+            val origin = toggled.first { node -> group.any { it.lastPathComponent === node } }
+            setChecked(group.flatMap { entriesUnder(it.lastPathComponent) }, origin.isChecked)
+            tree.selectionPaths = group.toTypedArray()
+        }
         updateSummary()
+    }
+
+    private fun setChecked(items: Collection<RepoEntry>, state: Boolean) {
+        items.forEach { if (state) checked += it.key else checked -= it.key }
+        building = true
+        applyChecks()
+        building = false
+        tree.repaint()
+        updateSummary()
+        if (onlyChecked.isSelected) rebuildTree()
     }
 
     private fun check(select: (RepoEntry) -> Boolean) {
@@ -571,13 +686,27 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
         }
     }
 
+    /** Size on the server of [repos], such as `1.2 GB`; null when the service gives no size. */
+    private fun sizeOf(repos: Collection<RepoEntry>): String? {
+        val known = repos.filter { it.repo.sizeKb > 0 }
+        if (known.isEmpty()) return null
+        val unknown = repos.size - known.size
+        return StringUtil.formatFileSize(known.sumOf { it.repo.sizeKb } * 1024) + if (unknown > 0) " + $unknown of unknown size" else ""
+    }
+
     private fun updateSummary() {
-        val toClone = entries.count { it.key in checked && it.clone == null }
-        setOKButtonText(if (toClone == 0) "Clone" else "Clone $toClone " + if (toClone == 1) "Repository" else "Repositories")
+        val cloning = entries.filter { it.key in checked && it.clone == null }
+        val toClone = cloning.size
+        val weight = sizeOf(cloning)
+        setOKButtonText(
+            if (toClone == 0) "Clone"
+            else "Clone $toClone " + (if (toClone == 1) "Repository" else "Repositories") + (weight?.let { " ($it)" } ?: ""),
+        )
         isOKActionEnabled = toClone > 0 && running == null
-        val parts = mutableListOf("${entries.size} repositories")
+        val parts = mutableListOf("${entries.size} repositories" + (sizeOf(entries)?.let { " ($it)" } ?: ""))
         if (shown.size != entries.size) parts += "${shown.size} shown"
         parts += "${entries.count { it.clone != null }} cloned"
+        if (toClone > 0) parts += "to clone: $toClone" + (weight?.let { ", $it" } ?: "")
         parts += "actions apply to ${scope()}"
         summary.text = parts.joinToString("  ·  ")
         val handle = running
@@ -593,7 +722,10 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
     private fun updateHint() {
         val base = workspace()
         val node = tree.selectionPath?.lastPathComponent
+        val selected = if (tree.selectionCount > 1) selectedEntries() else emptyList()
         hint.text = when {
+            selected.size > 1 -> "${selected.size} repositories selected" + (sizeOf(selected)?.let { " ($it)" } ?: "") +
+                ". Space, or a click on the box of one of them, checks or unchecks them all."
             node is RepoNode && node.entry.clone != null -> node.entry.clone!!.dir.path
             node is RepoNode && base != null -> "Will be cloned into ${target(node.entry, base).path}"
             node is FolderNode && base != null -> File(base, node.location).path
@@ -611,7 +743,8 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
                     text.append(value.name)
                     val repos = repoNodes(value).toList()
                     val cloned = repos.count { it.entry.clone != null }
-                    text.append("  ${repos.size}" + if (cloned > 0) ", $cloned cloned" else "", SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES)
+                    val details = listOfNotNull(repos.size.toString(), "$cloned cloned".takeIf { cloned > 0 }, sizeOf(repos.map { it.entry }))
+                    text.append("  " + details.joinToString(", "), SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES)
                 }
                 is RepoNode -> render(value.entry)
             }
@@ -684,6 +817,8 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
         simpleAction("Refresh", AllIcons.Actions.Refresh, "Reload the repositories and look for clones again", ::idle) { load() },
         Separator.getInstance(),
         simpleAction("Check All Shown", AllIcons.Actions.Selectall) { check { true } },
+        checkSelectedAction,
+        uncheckSelectedAction,
         simpleAction("Uncheck All", AllIcons.Actions.Unselectall) {
             checked.clear()
             check { false }
@@ -693,11 +828,9 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
             simpleAction("Not Cloned") { check { it.clone == null } },
             simpleAction("Cloned") { check { it.clone != null } },
             simpleAction("Behind the Remote") { check { (it.status?.behind ?: 0) > 0 } },
-            simpleAction("Not on the Default Branch") { check { e -> e.clone != null && e.repo.defaultBranch.isNotEmpty() && e.branch != e.repo.defaultBranch } },
-            simpleAction("Highlighted Rows") {
-                val selected = selectedEntries().map { it.key }.toSet()
-                check { it.key in selected || it.key in checked }
-            },
+            simpleAction("Not on the Default Branch") { check(::offDefault) },
+            checkSelectedAction,
+            uncheckSelectedAction,
             simpleAction("Invert") { val before = checked.toSet(); check { it.key !in before } },
         ),
         simpleAction("Expand All", AllIcons.Actions.Expandall) {
@@ -731,6 +864,8 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
     )
 
     private fun contextMenu(): DefaultActionGroup = DefaultActionGroup(
+        checkSelectedAction, uncheckSelectedAction,
+        Separator.getInstance(),
         simpleAction("Clone", AllIcons.Vcs.Clone, enabled = { idle() && targets().any { it.clone == null } }) { clone(targets()) },
         fetchAction, pullAction, checkoutDefaultAction, checkoutAction,
         Separator.getInstance(),
@@ -809,7 +944,7 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
         val targets = wanted.associate { it.key to target(it, base) }
         val urls = wanted.associate { it.key to cloneUrl(it) }
         val auth = authFactory()
-        start("Cloning ${wanted.size} repositories", "Cloned", wanted) { entry, report ->
+        start("Cloning ${wanted.size} repositories" + (sizeOf(wanted)?.let { " ($it)" } ?: ""), "Cloned", wanted) { entry, report ->
             val dir = targets.getValue(entry.key)
             val url = urls.getValue(entry.key)
             val existing = LocalClones.read(dir)
@@ -907,7 +1042,6 @@ class RepositoryBrowser internal constructor(private val project: Project, accou
     }
 
     companion object {
-        private const val ALL_OWNERS = "All"
         private var current: RepositoryBrowser? = null
 
         fun open(project: Project?) {
