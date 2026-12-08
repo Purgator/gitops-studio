@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+### Git
+
+- **Inline blame on lines you have not committed yet**: a line changed since the last commit, or any line of a new file, now reads `You, 5 minutes ago • Uncommitted changes` instead of nothing. The time is the last edit of that line in the editor; for a change made before the file was opened, it is the time the file was last written. Your format applies, with `{author}` as *You*, `{subject}` as *Uncommitted changes* and an empty `{hash}`.
+
 ## 0.4.0
 
 ### Start a repository from the IDE

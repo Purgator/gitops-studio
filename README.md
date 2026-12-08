@@ -16,7 +16,7 @@ Drive your cloud repositories without leaving the IDE. GitOps Studio is a plugin
 - 📍 **Always in sight** — the status bar shows the pull request of the current branch (or offers to create one); *Open on …* and *Copy link* work on any file and line selection.
 - 🧩 **Modular** — every host is a module with its own settings page and an on/off switch. A module that is off is never loaded.
 - 🧭 **Guided setup** — the wizard detects the host of your project, pre-fills the server and signs in with the vendor CLI (`gh`, `az`, `glab`), the credentials git already uses, or a personal access token. Each sign-in is verified before it is saved.
-- 🔎 **Inline blame** — the line under the caret shows who last changed it, when and in which commit; one action opens that commit in the Git log. The status bar shows the commits you have to push and to pull. The text is yours to format, with the exact date if you prefer it to "3 days ago".
+- 🔎 **Inline blame** — the line under the caret shows who last changed it, when and in which commit; one action opens that commit in the Git log. A line you have not committed yet reads "You, 5 minutes ago • Uncommitted changes". The status bar shows the commits you have to push and to pull. The text is yours to format, with the exact date if you prefer it to "3 days ago".
 - 🪄 **Git helpers** — gitmojis in the commit message, from a picker or suggested as you type `feature`, `fix`, `docs`…, a clean-up of merged and orphaned local branches, a one-click sync that fast-forwards the default branch without leaving yours, and an optional automatic fetch.
 - 🪶 **Lightweight** — under 1 MB, no bundled libraries, no background polling when the tool window is hidden, no telemetry.
 

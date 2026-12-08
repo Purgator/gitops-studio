@@ -6,6 +6,7 @@ import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.editor.EditorLinePainter
+import com.intellij.openapi.editor.impl.DocumentImpl
 import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.wm.StatusBarWidgetFactory
 import com.intellij.testFramework.junit5.TestApplication
@@ -17,6 +18,7 @@ import io.github.purgator.gitops.core.settings.GitOpsSettings
 import io.github.purgator.gitops.git.AheadBehindWidget
 import io.github.purgator.gitops.git.GitmojiCompletionContributor
 import io.github.purgator.gitops.git.InlineBlamePainter
+import io.github.purgator.gitops.git.LineEdits
 import io.github.purgator.gitops.ui.settings.AzureDevOpsConfigurable
 import io.github.purgator.gitops.ui.settings.BitbucketConfigurable
 import io.github.purgator.gitops.ui.settings.GitHubConfigurable
@@ -28,8 +30,10 @@ import io.github.purgator.gitops.ui.statusbar.PullRequestWidget
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.Instant
 
 /** Boots the IDE headless with the plugin installed and checks that everything `plugin.xml` declares really loads. */
 @TestApplication
@@ -80,6 +84,32 @@ class PluginWiringTest {
         assertTrue(EditorLinePainter.EP_NAME.extensionList.any { it is InlineBlamePainter })
         assertTrue(CompletionContributor.forLanguage(PlainTextLanguage.INSTANCE).any { it is GitmojiCompletionContributor })
         assertNotNull(NotificationGroupManager.getInstance().getNotificationGroup("GitOps Studio"))
+    }
+
+    @Test
+    fun `the time of an edit follows its line`() {
+        val document = DocumentImpl("a\nb\nc\nd", true)
+        val edits = LineEdits()
+        val first = Instant.ofEpochSecond(1700000000)
+        edits.record(document, 2, 1, first)
+        assertEquals(listOf(null, first, null, null), (0..3).map { edits.timeOf(document, it) })
+
+        // A line added above moves the edited one down, with its time.
+        val second = first.plusSeconds(60)
+        document.insertString(0, "x\n")
+        edits.record(document, 0, 2, second)
+        assertEquals(second, edits.timeOf(document, 0))
+        assertEquals(first, edits.timeOf(document, 2))
+        assertNull(edits.timeOf(document, 3))
+
+        // Editing the same line again replaces its time; a line that does not exist has none.
+        val third = second.plusSeconds(60)
+        document.insertString(document.getLineEndOffset(2), "!")
+        edits.record(document, document.getLineEndOffset(2) - 1, 1, third)
+        assertEquals(third, edits.timeOf(document, 2))
+        assertNull(edits.timeOf(document, 9))
+        edits.clear()
+        assertNull(edits.timeOf(document, 2))
     }
 
     @Test

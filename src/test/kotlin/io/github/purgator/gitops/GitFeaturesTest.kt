@@ -164,6 +164,18 @@ class BlameTest {
 
     /** The parser against what the installed git really prints. Skipped where git is missing. */
     @Test
+    fun `a line that is not committed is yours and dated by its last edit`() {
+        val now = Instant.ofEpochSecond(1700000000)
+        val line = Blame.uncommitted(now.minus(Duration.ofMinutes(5)))
+        assertFalse(line.committed)
+        assertTrue(BlameLine("abc", "Ann", null, "").committed)
+        assertEquals("You, 5 minutes ago • Uncommitted changes", Blame.text(line, GitOpsSettings.DEFAULT_BLAME_FORMAT, now))
+        // There is no commit, so no hash.
+        assertEquals("You [] Uncommitted changes", Blame.text(line, "{author} [{hash}] {subject}", now))
+        assertEquals("You,  • Uncommitted changes", Blame.text(Blame.uncommitted(null), GitOpsSettings.DEFAULT_BLAME_FORMAT, now))
+    }
+
+    @Test
     fun `reads the blame of a real repository`(@TempDir dir: Path) {
         fun git(vararg args: String): List<String>? = runCatching {
             val command = listOf("git", "-c", "user.name=Ann Lee", "-c", "user.email=ann@example.com", "-c", "commit.gpgsign=false") + args
